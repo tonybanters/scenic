@@ -6,6 +6,18 @@ BIN := scn
 
 CC ?= cc
 
+# Target C library: glibc (default) or musl.
+# With LIBC=musl the musl-gcc wrapper is used, unless CC was set explicitly.
+LIBC ?= glibc
+
+ifeq ($(LIBC),musl)
+    ifeq ($(origin CC),default)
+        CC := musl-gcc
+    endif
+else ifneq ($(LIBC),glibc)
+    $(error unknown LIBC '$(LIBC)': expected 'glibc' or 'musl')
+endif
+
 CFLAGS := -std=c99
 CFLAGS += -D_POSIX_C_SOURCE=200809L
 CFLAGS += -O2
@@ -43,7 +55,8 @@ ifdef USE_LOCAL_DIRS
 CFLAGS += -DUSE_LOCAL_DIRS
 endif
 
-BUILD_DIR := .build/$(PROFILE)
+# Separate build dirs per libc and profile, so objects never mix.
+BUILD_DIR := .build/$(LIBC)/$(PROFILE)
 
 SRC_FILES := $(shell find src -name '*.c')
 
