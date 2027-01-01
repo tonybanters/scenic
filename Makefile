@@ -46,6 +46,8 @@ $(error LIBC=musl needs CURL_PREFIX=<prefix of a musl-built libcurl>, or use: ni
 endif
 INCLUDES += -I$(CURL_PREFIX)/include
 LDFLAGS  += -L$(CURL_PREFIX)/lib
+# A TLS-enabled static libcurl needs its crypto libs; curl-config lists them.
+LDLIBS   := $(shell $(CURL_PREFIX)/bin/curl-config --static-libs)
 endif
 
 PROFILE ?= release
