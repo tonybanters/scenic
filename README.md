@@ -4,10 +4,15 @@ A from-source declarative Linux distribution written in disciplined C99.
 
 ## Build
 
-    make registry
     make
     sudo ./scn validate
     sudo ./scn switch
+
+Packages register themselves through the `pkgs_registry` linker section,
+so there is no separate registry step.
+
+Nix users can build with `nix build .#scn` (glibc) or `nix build .#scn-musl`
+(musl). Build output is kept separate per libc.
 
 ## design choices (subject to change)
 
@@ -21,3 +26,8 @@ A from-source declarative Linux distribution written in disciplined C99.
   change in any dep reshuffles every dependent.
 - **generations are immutable; rollback is symlink swap.** The previous
   generation always remains bootable until garbage-collected.
+
+## status
+
+`scn switch` does not activate anything yet: `activate()` and the sandbox
+are still stubs that return `ENOSYS`. The init system is not chosen yet.

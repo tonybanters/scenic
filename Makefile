@@ -6,6 +6,18 @@ BIN := scn
 
 CC ?= cc
 
+# Target C library: glibc (default) or musl.
+# With LIBC=musl the musl-gcc wrapper is used, unless CC was set explicitly.
+LIBC ?= glibc
+
+ifeq ($(LIBC),musl)
+    ifeq ($(origin CC),default)
+        CC := musl-gcc
+    endif
+else ifneq ($(LIBC),glibc)
+    $(error unknown LIBC '$(LIBC)': expected 'glibc' or 'musl')
+endif
+
 CFLAGS := -std=c99
 CFLAGS += -D_POSIX_C_SOURCE=200809L
 CFLAGS += -O2
@@ -23,7 +35,20 @@ LDFLAGS ?=
 LDLIBS += -lcurl
 
 INCLUDES := -I include -I src -I pkgs
+
+# libcurl: glibc uses the host pkg-config. musl must not pick up host glibc
+# headers, so it needs a musl-built libcurl given via CURL_PREFIX.
+ifeq ($(LIBC),glibc)
 INCLUDES += $(shell pkg-config --cflags libcurl)
+else
+ifndef CURL_PREFIX
+$(error LIBC=musl needs CURL_PREFIX=<prefix of a musl-built libcurl>, or use: nix build .#scn-musl)
+endif
+INCLUDES += -I$(CURL_PREFIX)/include
+LDFLAGS  += -L$(CURL_PREFIX)/lib
+# A TLS-enabled static libcurl needs its crypto libs; curl-config lists them.
+LDLIBS   := $(shell $(CURL_PREFIX)/bin/curl-config --static-libs)
+endif
 
 PROFILE ?= release
 ifeq ($(PROFILE),release)
@@ -43,7 +68,8 @@ ifdef USE_LOCAL_DIRS
 CFLAGS += -DUSE_LOCAL_DIRS
 endif
 
-BUILD_DIR := .build/$(PROFILE)
+# Separate build dirs per libc and profile, so objects never mix.
+BUILD_DIR := .build/$(LIBC)/$(PROFILE)
 
 SRC_FILES := $(shell find src -name '*.c')
 
@@ -54,13 +80,12 @@ ALL_SRCS  = $(SRC_FILES) $(PKG_FILES) $(CONFIG_FILE)
 OBJ_FILES = $(patsubst %.c,$(BUILD_DIR)/%.o,$(ALL_SRCS))
 DEP_FILES = $(OBJ_FILES:.o=.d)
 
-
 RM ?= rm --force
 
-.PHONY: all clean switch
+.PHONY: all clean fclean re switch debug
 
 .NOTPARALLEL: all
-all: $(REGISTRY) $(BIN)
+all: $(BIN)
 
 $(BIN): $(OBJ_FILES)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
@@ -71,22 +96,17 @@ $(BUILD_DIR)/%.o: %.c
 
 -include $(DEP_FILES)
 
-.PHONY: clean
 clean:
 	rm -rf .build
 
-.PHONY: fclean
 fclean: clean
-	$(RM) scn
+	$(RM) $(BIN)
 
 .NOTPARALLEL: re
-.PHONY: re
 re: fclean all
 
-.PHONY: switch
-switch: scn
-	./scn switch
+switch: $(BIN)
+	./$(BIN) switch
 
-.PHONY: debug
 debug:
 	$(MAKE) all SANITIZE=1 PROFILE=1

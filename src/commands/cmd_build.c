@@ -15,6 +15,7 @@
 
 #include "command_list.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,9 +45,9 @@ int cmd_build(RuntimeOpts *options, int argc, char **argv)
     pkg_refs all = pkgs_all();
     for (size_t i = 0; i < all.len; i++) {
          if (!strcmp(all.data[i]->name, argv[1])) {
-            build_pkg_from_def(a, all.data[i]);
+            bool ok = build_pkg_from_def(a, all.data[i]);
             arena_destroy(a);
-            return EXIT_SUCCESS;
+            return ok ? EXIT_SUCCESS : EXIT_FAILURE;
         }
     }
     logf(&options->logger, LOG_ERROR, "build",
@@ -54,4 +55,3 @@ int cmd_build(RuntimeOpts *options, int argc, char **argv)
     arena_destroy(a);
     return EXIT_FAILURE;
 }
-
