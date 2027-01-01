@@ -15,7 +15,9 @@
 
 #include "command_list.h"
 
+#include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "activate.h"
@@ -25,8 +27,39 @@
 #include "scenicos.h"
 #include "validate.h"
 
+#define SCN_SYSTEM_DIR "/scn/system"
+
+/*
+ * Returns the number after the highest existing numeric generation
+ * directory in SCN_SYSTEM_DIR. Non-numeric entries (e.g. "current")
+ * are ignored. Returns 1 when no generation exists yet.
+ */
 static uint32_t next_generation_number(void) {
-    return 1;
+    uint32_t max = 0;
+    DIR *dir = opendir(SCN_SYSTEM_DIR);
+    if (dir == NULL) {
+        return 1;
+    }
+
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        char *end = NULL;
+        unsigned long n;
+
+        if (entry->d_name[0] == '\0') {
+            continue;
+        }
+        n = strtoul(entry->d_name, &end, 10);
+        if (*end != '\0' || n == 0 || n >= UINT32_MAX) {
+            continue;
+        }
+        if ((uint32_t)n > max) {
+            max = (uint32_t)n;
+        }
+    }
+    closedir(dir);
+
+    return max + 1;
 }
 
 int cmd_switch(RuntimeOpts *options, int argc, char **argv)
@@ -84,4 +117,3 @@ int cmd_switch(RuntimeOpts *options, int argc, char **argv)
     arena_destroy(a);
     return 0;
 }
-
