@@ -67,13 +67,12 @@ ALL_SRCS  = $(SRC_FILES) $(PKG_FILES) $(CONFIG_FILE)
 OBJ_FILES = $(patsubst %.c,$(BUILD_DIR)/%.o,$(ALL_SRCS))
 DEP_FILES = $(OBJ_FILES:.o=.d)
 
-
 RM ?= rm --force
 
-.PHONY: all clean switch
+.PHONY: all clean fclean re switch debug
 
 .NOTPARALLEL: all
-all: $(REGISTRY) $(BIN)
+all: $(BIN)
 
 $(BIN): $(OBJ_FILES)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
@@ -84,22 +83,17 @@ $(BUILD_DIR)/%.o: %.c
 
 -include $(DEP_FILES)
 
-.PHONY: clean
 clean:
 	rm -rf .build
 
-.PHONY: fclean
 fclean: clean
-	$(RM) scn
+	$(RM) $(BIN)
 
 .NOTPARALLEL: re
-.PHONY: re
 re: fclean all
 
-.PHONY: switch
-switch: scn
-	./scn switch
+switch: $(BIN)
+	./$(BIN) switch
 
-.PHONY: debug
 debug:
 	$(MAKE) all SANITIZE=1 PROFILE=1
