@@ -35,7 +35,18 @@ LDFLAGS ?=
 LDLIBS += -lcurl
 
 INCLUDES := -I include -I src -I pkgs
+
+# libcurl: glibc uses the host pkg-config. musl must not pick up host glibc
+# headers, so it needs a musl-built libcurl given via CURL_PREFIX.
+ifeq ($(LIBC),glibc)
 INCLUDES += $(shell pkg-config --cflags libcurl)
+else
+ifndef CURL_PREFIX
+$(error LIBC=musl needs CURL_PREFIX=<prefix of a musl-built libcurl>, or use: nix build .#scn-musl)
+endif
+INCLUDES += -I$(CURL_PREFIX)/include
+LDFLAGS  += -L$(CURL_PREFIX)/lib
+endif
 
 PROFILE ?= release
 ifeq ($(PROFILE),release)
